@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cargo Logistics & Freight Management</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#18212b; --muted:#5f6b7a; --line:#e3e8ee; --accent:#1d4ed8; --ok:#15803d; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#0f172a; color:#fff; padding:12px 24px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
+  header h1 { margin:0; font-size:17px; }
+  header button { background:none; color:#cbd5e1; border:1px solid #334155; }
+  main { max-width:1150px; margin:20px auto; padding:0 16px; display:grid; gap:16px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px){ .grid2 { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 20px; min-width:0; }
+  .card h2 { margin:0 0 12px; font-size:15px; }
+  form { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--muted); }
+  input, select, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  input[type=number] { width:90px; }
+  button { background:var(--accent); color:#fff; border:none; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; }
+  .muted { color:var(--muted); font-size:13px; }
+  .err { color:var(--bad); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; background:#e0e7ff; color:#1e3a8a; font-size:12px; }
+  .pill.delivered { background:#dcfce7; color:var(--ok); }
+  .pill.exception, .pill.cancelled, .pill.customs_hold { background:#fee2e2; color:var(--bad); }
+  .timeline { list-style:none; padding:0; margin:8px 0 0; }
+  .timeline li { padding:6px 0 6px 16px; border-left:2px solid var(--line); position:relative; }
+  .timeline li::before { content:""; position:absolute; left:-6px; top:12px; width:10px; height:10px; border-radius:50%; background:var(--accent); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .stat b { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:12.5px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; min-width:80px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 Cargo Logistics &amp; Freight Management</h1>
+  <div id="who"><form id="loginForm">
+    <input name="username" placeholder="username" value="agent" autocomplete="username" aria-label="Username">
+    <input name="password" type="password" placeholder="password" value="agent123" autocomplete="current-password" aria-label="Password">
+    <button>Sign in</button>
+  </form></div>
+</header>
+<main>
+  <div class="grid2">
+    <section class="card">
+      <h2>Track a shipment</h2>
+      <form id="trackForm"><label>Tracking number <input name="t" id="trackNo" placeholder="CG0000000000" required></label><button>Track</button></form>
+      <div id="trackOut"></div>
+    </section>
+    <section class="card">
+      <h2>Get a quote</h2>
+      <form id="quoteForm">
+        <label>From <select name="origin_hub_id" class="hubSel"></select></label>
+        <label>To <select name="dest_hub_id" class="hubSel"></select></label>
+        <label>Mode <select name="mode"><option>road</option><option>rail</option><option>air</option><option>sea</option></select></label>
+        <label>Service <select name="service"><option>standard</option><option>express</option></select></label>
+        <label>Weight kg <input type="number" name="weight_kg" value="120" min="0.1" step="0.1"></label>
+        <label>L cm <input type="number" name="length_cm" value="80"></label>
+        <label>W cm <input type="number" name="width_cm" value="60"></label>
+        <label>H cm <input type="number" name="height_cm" value="50"></label>
+        <label>Pieces <input type="number" name="pieces" value="1" min="1"></label>
+        <button>Quote</button>
+      </form>
+      <div id="quoteOut" class="muted"></div>
+    </section>
+  </div>
+
+  <div id="portal" class="hidden" style="display:grid;gap:16px">
+    <div id="stats" class="stats"></div>
+    <section class="card"><h2>Shipments</h2><div class="scroll"><table id="shipTable"></table></div></section>
+    <div class="grid2">
+      <section class="card" id="tripsCard"><h2>Trips</h2><div class="scroll"><table id="tripTable"></table></div></section>
+      <section class="card" id="whCard"><h2>Warehouses</h2><div id="whOut"></div></section>
+    </div>
+  </div>
+  <p class="muted">Demo logins: agent / agent123 · warehouse / warehouse123 · acme / shipper123 (customer) · admin / admin123. API docs at <a href="/docs">/docs</a>.</p>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token = sessionStorage.getItem("cargo_token"), hubs = {};
+const label = (s) => esc(String(s).replaceAll("_", " "));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) } });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(typeof body?.detail === "string" ? body.detail : "Request failed (" + res.status + ")");
+  return body;
+}
+
+async function loadHubs() {
+  const list = await api("/hubs");
+  list.forEach((h) => (hubs[h.id] = h));
+  document.querySelectorAll(".hubSel").forEach((sel, i) => {
+    sel.innerHTML = list.map((h) => `<option value="${h.id}">${esc(h.code)} · ${esc(h.city)}</option>`).join("");
+    sel.selectedIndex = i === 0 ? 0 : 2;
+  });
+}
+
+$("#trackForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const t = await api("/track/" + encodeURIComponent($("#trackNo").value.trim()));
+    $("#trackOut").innerHTML = `<p><b>${esc(t.tracking_no)}</b> <span class="pill ${esc(t.status)}">${label(t.status)}</span><br>
+      <span class="muted">${esc(t.origin)} → ${esc(t.destination)} · ${esc(t.mode)}/${esc(t.service)} · ${t.pieces} piece(s)${t.current_location ? " · now at " + esc(t.current_location) : ""}</span></p>
+      <ul class="timeline">${t.events.map((ev) => `<li><b>${label(ev.status)}</b> ${ev.location ? "· " + esc(ev.location) : ""}<br><span class="muted">${esc(ev.at.replace("T", " "))}${ev.note ? " — " + esc(ev.note) : ""}</span></li>`).join("")}</ul>`;
+  } catch (err) { $("#trackOut").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+});
+
+$("#quoteForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  ["origin_hub_id", "dest_hub_id", "pieces"].forEach((k) => (f[k] = +f[k]));
+  try {
+    const q = await api("/quotes", { method: "POST", body: JSON.stringify(f) });
+    $("#quoteOut").innerHTML = `<p>Route ${q.route.map((h) => esc(hubs[h].code)).join(" → ")} · ${q.distance_km} km · ~${q.transit_hours} h<br>
+      Chargeable ${esc(q.chargeable_kg)} kg (actual ${esc(q.actual_kg)}, volumetric ${esc(q.volumetric_kg)})</p>
+      <table>${q.lines.map((l) => `<tr><td>${esc(l.item)}</td><td class="num">₹${esc(l.amount)}</td></tr>`).join("")}
+      <tr><th>Total</th><th class="num">₹${esc(q.total)}</th></tr></table>`;
+  } catch (err) { $("#quoteOut").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+});
+
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/auth/login", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    token = r.access_token; sessionStorage.setItem("cargo_token", token); portal();
+  } catch (err) { alert(err.message); }
+});
+
+async function portal() {
+  let me;
+  try { me = await api("/auth/me"); } catch { sessionStorage.removeItem("cargo_token"); token = null; return; }
+  $("#who").innerHTML = `${esc(me.username)} (${esc(me.role)}) <button id="logout">Sign out</button>`;
+  $("#logout").onclick = () => { sessionStorage.removeItem("cargo_token"); location.reload(); };
+  $("#portal").classList.remove("hidden");
+  const staff = me.role !== "shipper";
+  try {
+    const d = await api("/reports/dashboard");
+    const st = d.shipments_by_status;
+    const items = [["Booked", st.booked || 0], ["At hub", st.at_hub || 0], ["In transit", st.in_transit || 0], ["Delivered", d.delivered], ["Trips running", d.active_trips], ["Vehicles free", d.vehicles_available], ["Collected (₹)", Number(d.revenue_collected).toLocaleString("en-IN")], ["Outstanding (₹)", Number(d.revenue_outstanding).toLocaleString("en-IN")]];
+    $("#stats").innerHTML = items.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  } catch { $("#stats").innerHTML = ""; }
+  const ships = await api("/shipments");
+  $("#shipTable").innerHTML = `<tr><th>Tracking</th><th>Route</th><th>Mode</th><th>Now at</th><th class="num">kg</th><th class="num">m³</th><th>Status</th></tr>` +
+    ships.map((s) => `<tr><td><a href="#" data-track="${esc(s.tracking_no)}">${esc(s.tracking_no)}</a></td><td>${esc(hubs[s.origin_hub_id].code)} → ${esc(hubs[s.dest_hub_id].code)}</td><td>${esc(s.mode)}/${esc(s.service)}</td><td>${s.current_hub_id ? esc(hubs[s.current_hub_id].code) : "—"}</td><td class="num">${esc(s.weight_kg)}</td><td class="num">${esc(s.volume_m3)}</td><td><span class="pill ${esc(s.status)}">${label(s.status)}</span></td></tr>`).join("");
+  if (!staff || me.role === "warehouse") $("#tripsCard").classList.add("hidden");
+  else {
+    const trips = await api("/trips");
+    $("#tripTable").innerHTML = `<tr><th>Trip</th><th>Route</th><th class="num">km</th><th>Status</th></tr>` +
+      (trips.map((t) => `<tr><td>${esc(t.code)}</td><td>${t.route.map((h) => esc(hubs[h].code)).join(" → ")}</td><td class="num">${t.distance_km}</td><td>${label(t.status)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No trips yet</td></tr>`);
+  }
+  if (!staff) $("#whCard").classList.add("hidden");
+  else {
+    const whs = await api("/warehouses");
+    $("#whOut").innerHTML = whs.map((w) => `<p><b>${esc(w.warehouse)}</b> <span class="muted">${w.utilisation_pct}% used</span></p><table>` +
+      w.bins.map((b) => `<tr><td>${esc(b.bin)}</td><td>${esc(b.zone)}</td><td><div class="bar"><i style="width:${Math.min(100, b.utilisation_pct)}%"></i></div></td><td class="num">${esc(b.used_m3)} / ${esc(b.capacity_m3)} m³</td></tr>`).join("") + "</table>").join("");
+  }
+}
+
+$("#shipTable").addEventListener("click", (e) => {
+  const t = e.target.dataset.track; if (!t) return;
+  e.preventDefault(); $("#trackNo").value = t; $("#trackForm").requestSubmit(); window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+loadHubs().then(() => { if (token) portal(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cargo
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CARGO_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/cargo
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Committed DDL loads into PostgreSQL
+        run: |
+          psql -h localhost -U postgres -d cargo -v ON_ERROR_STOP=1 -f sql/schema.postgresql.sql
+          psql -h localhost -U postgres -d cargo -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+      - name: Seed through the app on PostgreSQL, then run the report queries
+        run: |
+          python -m cargo.seed
+          psql -h localhost -U postgres -d cargo -v ON_ERROR_STOP=1 -f sql/reports.sql

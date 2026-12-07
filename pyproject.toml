@@ -1,0 +1,18 @@
+[project]
+name = "cargo-management"
+version = "1.0.0"
+description = "Cargo logistics and freight management: shipment lifecycle, routing, dispatch, warehousing, billing and manifests."
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning"]
